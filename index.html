@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>👶 赤ちゃんのキーボード楽園 🌈</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Comic Sans MS', cursive;
+            background: #2c3e50;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        .game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            cursor: none;
+        }
+        
+        .title {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 3rem;
+            color: white;
+            text-shadow: 3px 3px 0 rgba(0,0,0,0.3);
+            z-index: 100;
+        }
+        
+        .instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 1.5rem;
+            text-align: center;
+            text-shadow: 2px 2px 0 rgba(0,0,0,0.3);
+            z-index: 100;
+        }
+        
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            z-index: 50;
+        }
+        
+        .explosion-particle {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        
+        .floating-shape {
+            position: absolute;
+            pointer-events: none;
+            font-size: 4rem;
+            animation: float-up 3s ease-out forwards;
+        }
+        
+        @keyframes float-up {
+            0% {
+                opacity: 1;
+                transform: translateY(0px) rotate(0deg) scale(0);
+            }
+            50% {
+                opacity: 1;
+                transform: translateY(-200px) rotate(180deg) scale(1.5);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-400px) rotate(360deg) scale(0);
+            }
+        }
+        
+        .rainbow-trail {
+            position: absolute;
+            pointer-events: none;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            animation: rainbow-expand 2s ease-out forwards;
+        }
+        
+        @keyframes rainbow-expand {
+            0% {
+                width: 50px;
+                height: 50px;
+                opacity: 1;
+            }
+            100% {
+                width: 300px;
+                height: 300px;
+                opacity: 0;
+            }
+        }
+        
+        .dancing-animal {
+            position: absolute;
+            font-size: 6rem;
+            animation: dance 1s ease-in-out;
+            z-index: 30;
+        }
+        
+        @keyframes dance {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.2) rotate(10deg); }
+            50% { transform: scale(1.3) rotate(-10deg); }
+            75% { transform: scale(1.1) rotate(5deg); }
+        }
+        
+        .fireworks {
+            position: absolute;
+            pointer-events: none;
+        }
+        
+        .firework-spark {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            animation: firework-explode 1.5s ease-out forwards;
+        }
+        
+        @keyframes firework-explode {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 0;
+            }
+        }
+        
+        
+        .sound-wave {
+            position: absolute;
+            pointer-events: none;
+            border: 3px solid rgba(255,255,255,0.8);
+            border-radius: 50%;
+            animation: sound-ripple 1s ease-out forwards;
+        }
+        
+        @keyframes sound-ripple {
+            0% {
+                width: 20px;
+                height: 20px;
+                opacity: 1;
+            }
+            100% {
+                width: 200px;
+                height: 200px;
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="title">👶 キーボードランド 🌈</div>
+        <div class="instructions">
+            キーボードをたたいて楽しもう！<br>
+            🎹 どのキーを押しても楽しいよ ✨
+        </div>
+    </div>
+
+    <script>
+        const gameContainer = document.querySelector('.game-container');
+        
+        // カラフルな色の配列
+        const colors = [
+            '#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24', '#6c5ce7',
+            '#a29bfe', '#fd79a8', '#00b894', '#e17055', '#74b9ff'
+        ];
+        
+        // 動物と絵文字の配列
+        const animals = ['🐶', '🐱', '🐰', '🐸', '🦋', '🐝', '🐷', '🐧', '🦄', '🐙'];
+        const shapes = ['⭐', '💎', '🌟', '💖', '🌈', '🎈', '🎉', '🎊', '✨', '🌺'];
+        
+        // 音符の配列
+        const notes = ['🎵', '🎶', '🎼', '🎹', '🥳', '🎈'];
+        
+        // 音階の周波数配列（ド・レ・ミ・ファ・ソ・ラ・シ・ド）
+        const frequencies = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
+        
+        // Web Audio API の初期化
+        let audioContext;
+        let isAudioInitialized = false;
+        
+        // キー押下の管理（長押し防止）
+        let pressedKeys = new Set();
+        let lastEffectTime = 0;
+        const EFFECT_COOLDOWN = 300; // 300ms のクールダウン
+        
+        function initAudio() {
+            if (!isAudioInitialized) {
+                try {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    isAudioInitialized = true;
+                } catch (e) {
+                    console.log('Audio not supported');
+                }
+            }
+        }
+        
+        // 楽しい音を生成・再生する関数
+        function playHappySound() {
+            if (!isAudioInitialized) return;
+            
+            try {
+                // 複数の音を同時に鳴らしてハーモニーを作成
+                const numSounds = 3 + Math.floor(Math.random() * 4); // 3-6個の音
+                
+                for (let i = 0; i < numSounds; i++) {
+                    setTimeout(() => {
+                        const oscillator = audioContext.createOscillator();
+                        const gainNode = audioContext.createGain();
+                        
+                        // ランダムな周波数を選択
+                        const baseFreq = frequencies[Math.floor(Math.random() * frequencies.length)];
+                        // オクターブを変えて豊かな音に
+                        const octaveMultiplier = [0.5, 1, 2][Math.floor(Math.random() * 3)];
+                        oscillator.frequency.setValueAtTime(baseFreq * octaveMultiplier, audioContext.currentTime);
+                        
+                        // 波形をランダムに選択（楽しい音色）
+                        const waveTypes = ['sine', 'square', 'triangle'];
+                        oscillator.type = waveTypes[Math.floor(Math.random() * waveTypes.length)];
+                        
+                        // 音量の設定（エンベロープ）
+                        gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+                        gainNode.gain.linearRampToValueAtTime(0.1, audioContext.currentTime + 0.01);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                        
+                        // 周波数の変化でキラキラ感を演出
+                        oscillator.frequency.exponentialRampToValueAtTime(
+                            baseFreq * octaveMultiplier * 1.5, 
+                            audioContext.currentTime + 0.3
+                        );
+                        
+                        oscillator.connect(gainNode);
+                        gainNode.connect(audioContext.destination);
+                        
+                        oscillator.start(audioContext.currentTime);
+                        oscillator.stop(audioContext.currentTime + 0.5);
+                    }, i * 50);
+                }
+            } catch (e) {
+                console.log('Audio playback failed:', e);
+            }
+        }
+        
+        // 爆発音を生成
+        function playExplosionSound() {
+            if (!isAudioInitialized) return;
+            
+            try {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                // 低い周波数から高い周波数への急激な変化
+                oscillator.frequency.setValueAtTime(60, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(800, audioContext.currentTime + 0.1);
+                oscillator.frequency.exponentialRampToValueAtTime(40, audioContext.currentTime + 0.3);
+                
+                oscillator.type = 'sawtooth';
+                
+                gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.3);
+            } catch (e) {
+                console.log('Explosion sound failed:', e);
+            }
+        }
+        
+        // キラキラ音を生成
+        function playSparkleSound() {
+            if (!isAudioInitialized) return;
+            
+            try {
+                for (let i = 0; i < 5; i++) {
+                    setTimeout(() => {
+                        const oscillator = audioContext.createOscillator();
+                        const gainNode = audioContext.createGain();
+                        
+                        const freq = 800 + Math.random() * 1200;
+                        oscillator.frequency.setValueAtTime(freq, audioContext.currentTime);
+                        oscillator.type = 'sine';
+                        
+                        gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+                        gainNode.gain.linearRampToValueAtTime(0.05, audioContext.currentTime + 0.01);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                        
+                        oscillator.connect(gainNode);
+                        gainNode.connect(audioContext.destination);
+                        
+                        oscillator.start(audioContext.currentTime);
+                        oscillator.stop(audioContext.currentTime + 0.2);
+                    }, i * 30);
+                }
+            } catch (e) {
+                console.log('Sparkle sound failed:', e);
+            }
+        }
+        
+        // 動物の鳴き声風の音
+        function playAnimalSound() {
+            if (!isAudioInitialized) return;
+            
+            try {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                const baseFreq = 200 + Math.random() * 400;
+                oscillator.frequency.setValueAtTime(baseFreq, audioContext.currentTime);
+                
+                // 鳴き声のような周波数変化
+                oscillator.frequency.linearRampToValueAtTime(baseFreq * 1.5, audioContext.currentTime + 0.1);
+                oscillator.frequency.linearRampToValueAtTime(baseFreq * 0.8, audioContext.currentTime + 0.2);
+                oscillator.frequency.linearRampToValueAtTime(baseFreq, audioContext.currentTime + 0.3);
+                
+                oscillator.type = 'triangle';
+                
+                gainNode.gain.setValueAtTime(0.08, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.3);
+            } catch (e) {
+                console.log('Animal sound failed:', e);
+            }
+        }
+        
+        // キーが押されたときの処理
+        document.addEventListener('keydown', function(e) {
+            // 長押し防止：同じキーが既に押されている場合は無視
+            if (pressedKeys.has(e.code)) {
+                return;
+            }
+            
+            // クールダウン期間中は無視（連打防止）
+            const currentTime = Date.now();
+            if (currentTime - lastEffectTime < EFFECT_COOLDOWN) {
+                return;
+            }
+            
+            // キーを押下中として記録
+            pressedKeys.add(e.code);
+            lastEffectTime = currentTime;
+            
+            // オーディオを初期化（ユーザーインタラクション後）
+            initAudio();
+            
+            // 複数のエフェクトを同時に発生させる
+            createMegaExplosion();
+            createFloatingShapes();
+            createRainbowTrails();
+            createDancingAnimals();
+            createFireworks();
+            createSoundWaves();
+            createScreenFlash();
+            shakePage();
+            changeBackgroundColor();
+            
+            // 音エフェクトも同時に再生
+            playHappySound();
+            setTimeout(() => playExplosionSound(), 100);
+            setTimeout(() => playSparkleSound(), 200);
+            setTimeout(() => playAnimalSound(), 300);
+        });
+        
+        // キーが離されたときの処理
+        document.addEventListener('keyup', function(e) {
+            // キーが離されたら記録から削除
+            pressedKeys.delete(e.code);
+        });
+        
+        // メガ爆発エフェクト（複数箇所で同時発生）
+        function createMegaExplosion() {
+            // 3-5箇所で同時に爆発
+            const numExplosions = 3 + Math.floor(Math.random() * 3);
+            
+            for (let explosion = 0; explosion < numExplosions; explosion++) {
+                const x = Math.random() * window.innerWidth;
+                const y = Math.random() * window.innerHeight;
+                
+                // 各爆発地点で30個のパーティクル
+                for (let i = 0; i < 30; i++) {
+                    const particle = document.createElement('div');
+                    particle.className = 'explosion-particle';
+                    particle.style.left = x + 'px';
+                    particle.style.top = y + 'px';
+                    particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+                    particle.style.width = (10 + Math.random() * 20) + 'px';
+                    particle.style.height = particle.style.width;
+                    
+                    const angle = (i * 360 / 30) * Math.PI / 180;
+                    const distance = 150 + Math.random() * 200;
+                    const endX = x + Math.cos(angle) * distance;
+                    const endY = y + Math.sin(angle) * distance;
+                    
+                    particle.animate([
+                        { transform: 'translate(0, 0) scale(0)', opacity: 1 },
+                        { transform: `translate(${endX - x}px, ${endY - y}px) scale(2)`, opacity: 0.9 },
+                        { transform: `translate(${endX - x}px, ${endY - y}px) scale(0)`, opacity: 0 }
+                    ], {
+                        duration: 1500 + Math.random() * 1000,
+                        easing: 'ease-out'
+                    });
+                    
+                    gameContainer.appendChild(particle);
+                    setTimeout(() => particle.remove(), 2500);
+                }
+            }
+        }
+        
+        // 複数の浮遊する形
+        function createFloatingShapes() {
+            // 10-15個の形を同時に作成
+            const numShapes = 10 + Math.floor(Math.random() * 6);
+            
+            for (let i = 0; i < numShapes; i++) {
+                setTimeout(() => {
+                    const shape = document.createElement('div');
+                    shape.className = 'floating-shape';
+                    shape.textContent = shapes[Math.floor(Math.random() * shapes.length)];
+                    shape.style.left = Math.random() * (window.innerWidth - 100) + 'px';
+                    shape.style.bottom = '0px';
+                    shape.style.color = colors[Math.floor(Math.random() * colors.length)];
+                    shape.style.fontSize = (3 + Math.random() * 4) + 'rem';
+                    
+                    gameContainer.appendChild(shape);
+                    setTimeout(() => shape.remove(), 3000);
+                }, i * 100);
+            }
+        }
+        
+        // 複数の虹の軌跡
+        function createRainbowTrails() {
+            // 5-8個の虹の軌跡を作成
+            const numTrails = 5 + Math.floor(Math.random() * 4);
+            
+            for (let i = 0; i < numTrails; i++) {
+                const trail = document.createElement('div');
+                trail.className = 'rainbow-trail';
+                trail.style.left = Math.random() * window.innerWidth + 'px';
+                trail.style.top = Math.random() * window.innerHeight + 'px';
+                trail.style.background = `radial-gradient(circle, ${colors[Math.floor(Math.random() * colors.length)]} 0%, transparent 70%)`;
+                
+                gameContainer.appendChild(trail);
+                setTimeout(() => trail.remove(), 2000);
+            }
+        }
+        
+        // 複数の踊る動物
+        function createDancingAnimals() {
+            // 8-12匹の動物を作成
+            const numAnimals = 8 + Math.floor(Math.random() * 5);
+            
+            for (let i = 0; i < numAnimals; i++) {
+                setTimeout(() => {
+                    const animal = document.createElement('div');
+                    animal.className = 'dancing-animal';
+                    animal.textContent = animals[Math.floor(Math.random() * animals.length)];
+                    animal.style.left = Math.random() * (window.innerWidth - 100) + 'px';
+                    animal.style.top = Math.random() * (window.innerHeight - 100) + 'px';
+                    animal.style.fontSize = (4 + Math.random() * 4) + 'rem';
+                    
+                    gameContainer.appendChild(animal);
+                    setTimeout(() => animal.remove(), 1500);
+                }, i * 50);
+            }
+        }
+        
+        // 花火
+        function createFireworks() {
+            const x = Math.random() * window.innerWidth;
+            const y = Math.random() * (window.innerHeight * 0.6);
+            
+            for (let i = 0; i < 20; i++) {
+                const spark = document.createElement('div');
+                spark.className = 'firework-spark';
+                spark.style.left = x + 'px';
+                spark.style.top = y + 'px';
+                spark.style.background = colors[Math.floor(Math.random() * colors.length)];
+                
+                const angle = (i * 360 / 20) * Math.PI / 180;
+                const distance = 80 + Math.random() * 120;
+                
+                spark.animate([
+                    { transform: 'translate(0, 0)', opacity: 1 },
+                    { transform: `translate(${Math.cos(angle) * distance}px, ${Math.sin(angle) * distance}px)`, opacity: 0 }
+                ], {
+                    duration: 1500,
+                    easing: 'ease-out'
+                });
+                
+                gameContainer.appendChild(spark);
+                setTimeout(() => spark.remove(), 1500);
+            }
+        }
+        
+        // 複数の音波エフェクト
+        function createSoundWaves() {
+            // 6-10個の音波を作成
+            const numWaves = 6 + Math.floor(Math.random() * 5);
+            
+            for (let i = 0; i < numWaves; i++) {
+                setTimeout(() => {
+                    const wave = document.createElement('div');
+                    wave.className = 'sound-wave';
+                    wave.style.left = Math.random() * window.innerWidth + 'px';
+                    wave.style.top = Math.random() * window.innerHeight + 'px';
+                    wave.style.borderColor = colors[Math.floor(Math.random() * colors.length)];
+                    
+                    gameContainer.appendChild(wave);
+                    setTimeout(() => wave.remove(), 1000);
+                }, i * 100);
+            }
+        }
+        
+        // ページを振動させる
+        function shakePage() {
+            document.body.animate([
+                { transform: 'translate(0, 0)' },
+                { transform: 'translate(2px, 2px)' },
+                { transform: 'translate(-2px, -2px)' },
+                { transform: 'translate(2px, -2px)' },
+                { transform: 'translate(-2px, 2px)' },
+                { transform: 'translate(0, 0)' }
+            ], {
+                duration: 200,
+                easing: 'ease-in-out'
+            });
+        }
+        
+        // スクリーンフラッシュエフェクト
+        function createScreenFlash() {
+            const flash = document.createElement('div');
+            flash.style.position = 'fixed';
+            flash.style.top = '0';
+            flash.style.left = '0';
+            flash.style.width = '100vw';
+            flash.style.height = '100vh';
+            flash.style.background = colors[Math.floor(Math.random() * colors.length)];
+            flash.style.opacity = '0.7';
+            flash.style.zIndex = '1000';
+            flash.style.pointerEvents = 'none';
+            
+            document.body.appendChild(flash);
+            
+            flash.animate([
+                { opacity: 0.7 },
+                { opacity: 0 }
+            ], {
+                duration: 300,
+                easing: 'ease-out'
+            });
+            
+            setTimeout(() => flash.remove(), 300);
+        }
+        
+        // 背景色を変更
+        function changeBackgroundColor() {
+            const randomColor1 = colors[Math.floor(Math.random() * colors.length)];
+            const randomColor2 = colors[Math.floor(Math.random() * colors.length)];
+            const randomColor3 = colors[Math.floor(Math.random() * colors.length)];
+            const randomColor4 = colors[Math.floor(Math.random() * colors.length)];
+            
+            document.body.style.background = `linear-gradient(45deg, ${randomColor1}, ${randomColor2}, ${randomColor3}, ${randomColor4})`;
+            
+            // 3秒後に元の暗い背景に戻す
+            setTimeout(() => {
+                document.body.style.background = '#2c3e50';
+            }, 3000);
+        }
+        
+        // マウスクリックでもエフェクト発生（クールダウン付き）
+        document.addEventListener('click', function(e) {
+            // クールダウン期間中は無視
+            const currentTime = Date.now();
+            if (currentTime - lastEffectTime < EFFECT_COOLDOWN) {
+                return;
+            }
+            lastEffectTime = currentTime;
+            
+            initAudio();
+            
+            createMegaExplosion();
+            createFloatingShapes();
+            createFireworks();
+            createSoundWaves();
+            createScreenFlash();
+            changeBackgroundColor();
+            
+            // 音エフェクト
+            playHappySound();
+            setTimeout(() => playSparkleSound(), 150);
+        });
+        
+        // 画面タップ（モバイル対応）（クールダウン付き）
+        document.addEventListener('touchstart', function(e) {
+            e.preventDefault();
+            
+            // クールダウン期間中は無視
+            const currentTime = Date.now();
+            if (currentTime - lastEffectTime < EFFECT_COOLDOWN) {
+                return;
+            }
+            lastEffectTime = currentTime;
+            
+            initAudio();
+            
+            createMegaExplosion();
+            createFloatingShapes();
+            createFireworks();
+            createDancingAnimals();
+            createScreenFlash();
+            changeBackgroundColor();
+            
+            // 音エフェクト
+            playHappySound();
+            setTimeout(() => playAnimalSound(), 100);
+            setTimeout(() => playSparkleSound(), 200);
+        });
+    </script>
+</body>
+</html>

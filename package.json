@@ -1,0 +1,14 @@
+{
+  "name": "baby-keyboard-game",
+  "version": "1.0.0",
+  "description": "赤ちゃんのキーボード楽園 - インタラクティブな知育ゲーム",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo 'Static site - no build needed'",
+    "start": "vercel --prod"
+  },
+  "keywords": ["baby", "keyboard", "game", "interactive", "kids"],
+  "author": "",
+  "license": "MIT"
+}
